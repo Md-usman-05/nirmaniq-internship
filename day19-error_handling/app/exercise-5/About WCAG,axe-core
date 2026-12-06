@@ -1,0 +1,109 @@
+What Is WCAG 2.1?
+TL;DR: WCAG 2.1 is the internationally recognized web accessibility standard published by the W3C in 2018. It expands on WCAG 2.0 with 17 new accessibility requirements while remaining compatible with both older and newer versions of the guidelines.
+
+WCAG 2.1 is a set of internationally recognized web accessibility guidelines published by the World Wide Web Consortium as an official recommendation on June 5, 2018. 
+
+The guidelines were created to help websites, applications, and digital content become more accessible to people with disabilities, including users with visual, auditory, motor, and cognitive impairments.
+
+WCAG 2.1 builds directly on WCAG 2.0, which means all previous success criteria still apply. 
+
+The update introduced 17 additional success criteria, with a large focus on mobile accessibility, touch interactions, low vision support, and cognitive accessibility. 
+
+It should be noted that WCAG 2.1 is backward-compatible with WCAG 2.0 and also forms a subset of WCAG 2.2, making it a strong foundation for organizations working toward long-term accessibility compliance.
+
+WCAG 2.1 Conformance Levels (A, AA, AAA)
+WCAG 2.1 is organized into three levels of conformance: A, AA, and AAA. Each level builds on the previous one and increases the accessibility requirements websites and digital platforms must meet.
+
+Level A: The Minimum Accessibility Standard
+Level A is the most basic level of accessibility compliance. It focuses on removing the biggest barriers that could prevent users with disabilities from accessing content or navigating a website at all.
+
+Examples of Level A requirements include:
+
+Providing text alternatives for images
+Ensuring websites can be navigated using a keyboard
+Avoiding content that may trigger seizures
+Using clear page structures and labels
+WCAG 2.1 contains 30 Level A success criteria.
+
+While Level A is an important starting point, it is generally not considered sufficient for full accessibility compliance or legal risk reduction on its own.
+
+Level AA: The Industry and Legal Standard
+Level AA is the most widely adopted and legally recognized conformance level. It expands on Level A by improving usability and accessibility for a broader range of users, particularly those with visual, cognitive, and mobility impairments.
+
+Additional AA requirements include:
+
+Minimum color contrast ratios
+Resizable text
+Consistent navigation and identification
+Better support for users with low vision and mobile devices
+WCAG 2.1 adds 20 additional Level AA success criteria, bringing the combined total for Levels A and AA to 50 success criteria.
+
+In practice, WCAG 2.1 AA is the level most organizations target because it is the benchmark referenced by many accessibility laws, standards, and procurement requirements worldwide. 
+
+Level AAA: The Highest Accessibility Standard
+Level AAA is the most advanced level of accessibility conformance. It includes additional requirements designed to provide the broadest possible accessibility support.
+
+Examples may include:
+
+Enhanced color contrast requirements
+Sign language interpretation for prerecorded audio
+More extensive error prevention and assistance features
+WCAG 2.1 includes 28 additional AAA success criteria, bringing the total number of success criteria across all levels to 78.
+
+Although AAA compliance demonstrates a very high commitment to accessibility, it is not usually required by law and is often difficult to achieve across every page or feature of a website. 
+
+
+
+
+
+                                  AXE-CORE
+
+
+
+What axe-core is
+axe-core is an MIT-licensed accessibility testing engine maintained by Deque Systems. It runs in any environment that has a DOM — browsers, headless Chromium, Node — and returns a structured list of accessibility violations, each tied to a specific WCAG success criterion and DOM node.
+
+The source lives at github.com/dequelabs/axe-core. It ships rules for WCAG 2.0, 2.1, 2.2 (Level A, AA, AAA), plus Section 508 and best-practice checks. As of axe-core 4.9 (released 2024), the engine implements approximately 90 individual rules.
+
+What it actually checks
+axe-core works by walking the rendered DOM and evaluating each node against its rule set. Each rule produces one of four outcomes:
+
+Violations: definitively fails a WCAG criterion (e.g. color-contrast, label, button-name).
+Needs review: cannot be determined automatically; flagged for manual review.
+Passes: rule was checked and the node passed.
+Inapplicable: the rule doesn’t apply (e.g. no images on the page → no alt-text rule fires).
+Examples of categories axe-core reliably catches:
+
+Color contrast against computed background (including against background images via canvas sampling).
+Missing or incorrect ARIA attributes and roles.
+Form fields without programmatic labels.
+Buttons and links without accessible names.
+Heading structure and landmark misuse.
+Keyboard traps detectable from static DOM analysis.
+WCAG 2.2 target size (Success Criterion 2.5.8).
+And the categories it deliberately doesn’t cover (these need humans):
+
+Whether alt text is meaningful (it can only check presence/absence).
+Whether headings describe the section they precede.
+Reading order in complex visual layouts.
+Whether a control’s name is appropriate to its function.
+Live region behavior over time.
+This honesty about scope is exactly why axe-core became the trust anchor of the industry. Deque publicly documents that fully automated testing can catch a meaningful share of issues, but the precise share depends on the site. Some sites have mostly automatable issues (forms, content); others rely heavily on custom widgets where manual review is essential. axe-core scopes the half it can handle — accurately — instead of overclaiming.
+
+Why “AI accessibility” overlays don’t replace it
+Overlay widgets (accessiBe, UserWay, AudioEye) promise to “fix” accessibility by injecting JavaScript that mutates the page at runtime. The promise sounds appealing; the practical issues are well documented:
+
+Overlays operate downstream of the underlying HTML/CSS. They can’t fix a button that has no semantic role; they can only paper over it. Screen readers can still expose the broken markup beneath.
+The Overlay Fact Sheet — signed by 800+ accessibility professionals including the authors of axe-core — lists technical reasons overlays often introduce new issues (keyboard focus stealing, ARIA conflicts, autoplay sounds).
+Courts have allowed lawsuits to proceed against sites that installed an overlay as their primary remediation. The widget’s presence is not a defense.
+Most overlays don’t produce an auditable, dated report of what they fixed. Plaintiff counsel asks for one. You don’t have it.
+The alternative is to measure the underlying site — axe-core’s job — and fix what’s actually broken in the source code. See our side-by-side comparison vs. overlay vendors.
+
+How AccessProof uses axe-core
+We vendor axe-core 4.9.1 — the version is pinned, the file is shipped with our scanner image, and we don’t fetch it from a CDN at scan time. This matters because:
+
+Reproducibility: the same scan today and 6 months from now uses the same engine version. The deltas in your reports reflect changes to your site, not engine drift.
+CSP-friendly: vendoring lets us run axe-core inside a headless Chromium even on sites with strict Content Security Policies that would block an external CDN script.
+Auditable: anyone inspecting a PDF report can verify which axe-core version produced it.
+We run axe-core with the wcag2a, wcag2aa, wcag21a, wcag21aa, wcag22aa rule sets enabled, then translate the violation list into a scored report (critical / serious / moderate / minor), and render it to a dated PDF. The PDF is the artifact you keep in your remediation log.
+
