@@ -1,0 +1,134 @@
+services:
+  # ============================================================================
+  # 1. NestJS API (Hot-Reload Development Container)
+  # ============================================================================
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    container_name: nirmaniq-api-dev
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: development
+      PORT: 3000
+      # Service discovery: use Compose service names instead of localhost
+      DATABASE_HOST: postgres
+      DATABASE_PORT: 5432
+      DATABASE_USER: nirmaniq
+      DATABASE_PASSWORD: nirmaniq_secret
+      DATABASE_NAME: nirmaniq_dev
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_ACCESS_KEY: minioadmin
+      MINIO_SECRET_KEY: minioadmin123
+      MINIO_BUCKET: nirmaniq-uploads
+      # Ensures file-save events inside Windows WSL2 trigger hot-reload reliably
+      CHOKIDAR_USEPOLLING: "true"
+      WATCHPACK_POLLING: "true"
+    volumes:
+      # Live two-way bind mount for hot-reload
+      - ./src:/app/src
+      # Anonymous volume protects Linux node_modules inside the container
+      - /app/node_modules
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_started
+    networks:
+      - nirmaniq-net
+
+  # ============================================================================
+  # 2. PostgreSQL 16 (Persistent Named Volume + Init Scripts)
+  # ============================================================================
+  postgres:
+    image: postgres:16-alpine
+    container_name: nirmaniq-postgres
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: nirmaniq
+      POSTGRES_PASSWORD: nirmaniq_secret
+      POSTGRES_DB: nirmaniq_dev
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nirmaniq -d nirmaniq_dev"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - nirmaniq-net
+
+  # ============================================================================
+  # 3. Redis 7 (BullMQ Queues + Caching with AOF Persistence)
+  # ============================================================================
+  redis:
+    image: redis:7-alpine
+    container_name: nirmaniq-redis
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - nirmaniq-net
+
+  # ============================================================================
+  # 4. MinIO (Public Open-Source S3-Compatible Object Storage)
+  # ============================================================================
+  minio:
+    image: cgr.dev/chainguard/minio:latest
+    container_name: nirmaniq-minio
+    command: ["server", "/data", "--console-address", ":9001"]
+    ports:
+      - "9000:9000" # S3 API endpoint
+      - "9001:9001" # Web Admin Console UI
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin123
+    volumes:
+      - minio_data:/data
+    networks:
+      - nirmaniq-net
+
+  # ============================================================================
+  # 5. pgAdmin 4 (Optional Database GUI — start with: --profile tools)
+  # ============================================================================
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: nirmaniq-pgadmin
+    profiles: ["tools"]
+    ports:
+      - "5050:80"
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@nirmaniq.com
+      PGADMIN_DEFAULT_PASSWORD: admin123
+      PGADMIN_CONFIG_SERVER_MODE: "False"
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - nirmaniq-net
+
+volumes:
+  postgres_data:
+  redis_data:
+  minio_data:
+  pgadmin_data:
+
+networks:
+  nirmaniq-net:
+    driver: bridge
